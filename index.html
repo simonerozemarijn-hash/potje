@@ -46,7 +46,7 @@ body.uit main>section:not(#auth),body:not(.uit) #auth{display:none}
 <section><h2>Waar het heen ging</h2><div id="pie"></div><h2 id="ptot" style="text-align:center"></h2><div id="legend"></div></section>
 <section><h2>Inkomsten</h2><div id="inc"></div></section>
 <section style="background:#b7cf4f;color:#1a0089"><h2>Spaarpotje</h2><div class="big" id="jar">…</div><p>Inkomsten min uitgaven van elke afgelopen maand.</p></section>
-<section><h2>Uitgaven en inkomsten</h2><div id="list"></div></section>
+<section><details id="dl" open><summary style="cursor:pointer"><h2 style="display:inline">Uitgaven en inkomsten</h2></summary><div id="list"></div></details></section>
 
 <section><h2>Totaalbudget</h2><div class="row"><input id="tw" inputmode="decimal" placeholder="Per week €" aria-label="Totaal per week"><input id="tm" inputmode="decimal" placeholder="Per maand €" aria-label="Totaal per maand"></div><button class="main" id="ts">Totaal opslaan</button><div id="split"></div><p id="bmsg" role="status"></p><h2 style="margin-top:20px">Verdelen over categorieën</h2><div class="row"><select id="bc" aria-label="Categorie"></select></div><div class="row"><input id="bw" inputmode="decimal" placeholder="Per week €"><input id="bm" inputmode="decimal" placeholder="Per maand €"></div><button class="main" id="bs">Budget opslaan</button>
 <h2 style="margin-top:20px">Kleur van categorie</h2><div class="row"><select id="kc" aria-label="Categorie"></select><input id="kk" type="color" aria-label="Kleur" style="flex:0 0 70px;height:46px;padding:4px"></div>
@@ -186,6 +186,8 @@ $('ss').onclick=async()=>{const n=$('sn').value.trim();if(n&&await write(()=>col
 $('prev').onclick=()=>{off--;render()};$('next').onclick=()=>{if(off<0)off++;render()};
 for(const[ids,btn]of[[['amt','date','note','ppl'],'save'],[['tw','tm'],'ts'],[['bw','bm'],'bs'],[['cn'],'cs'],[['sn'],'ss'],[['fn','fa','fd'],'fs']])
  for(const id of ids)$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat){e.preventDefault();$(btn).click()}});
+try{$('dl').open=localStorage.getItem('dicht')!=='1'}catch(e){}
+$('dl').ontoggle=()=>{try{localStorage.setItem('dicht',$('dl').open?'0':'1')}catch(e){}};
 $('date').value=iso(new Date());chips();render();
 const net=()=>$('net').textContent=navigator.onLine?'Online':'Offline: wijzigingen worden later gesynchroniseerd.';
 addEventListener('online',net);addEventListener('offline',net);net();
@@ -200,7 +202,12 @@ try{
  $('login').onclick=()=>go((e,p)=>auth.signInWithEmailAndPassword(e,p));
  $('signup').onclick=()=>go((e,p)=>auth.createUserWithEmailAndPassword(e,p));
  $('forgot').onclick=()=>{const e=$('em').value.trim();if(!e)return msg('Vul eerst je e-mailadres in.');auth.sendPasswordResetEmail(e).then(()=>msg('Als dit account bestaat, krijg je een e-mail (kijk ook bij spam).'),fout)};
- $('logout').onclick=()=>auth.signOut().then(()=>location.reload());
+ $('logout').onclick=async()=>{
+  if(!navigator.onLine){$('net').textContent='Uitloggen kan alleen met internet, zodat er niets verloren gaat.';return}
+  $('net').textContent='Uitloggen…';
+  await fs.waitForPendingWrites();await auth.signOut();
+  try{await fs.terminate();await fs.clearPersistence()}catch(e){}
+  location.reload()};
  $('pw1').onkeydown=e=>{if(e.key==='Enter')$('login').click()};
  let stop=null;
  auth.onAuthStateChanged(u=>{

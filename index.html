@@ -37,9 +37,9 @@ body.uit main>section:not(#auth),body:not(.uit) #auth{display:none}
 <section id="add"><h2>Toevoegen</h2>
 <div class="row"><button id="bOut" aria-pressed="true">Uitgave</button><button id="bIn" aria-pressed="false">Inkomst</button></div>
 <div class="row"><input id="amt" inputmode="decimal" placeholder="Bedrag in €"><input id="date" type="date" aria-label="Datum"></div>
-<div class="row" id="chips"></div>
+<div class="row" id="chips"></div><div class="row" id="subchips"></div>
 <div class="row"><input id="note" placeholder="Notitie"><input id="ppl" type="number" min="0" placeholder="Aantal huisgenoten"></div>
-<label class="row" style="align-items:center"><input type="checkbox" id="year" style="width:auto">Voor een heel jaar: verdeel over 12 maanden</label>
+<label class="row" style="align-items:center"><input type="checkbox" id="year" style="width:auto">Verdeel over</label><div class="row"><input id="num" type="number" min="1" max="520" value="12" aria-label="Aantal"><select id="unit" aria-label="Periode"><option value="m">maanden</option><option value="w">weken</option><option value="d">dagen</option></select></div>
 <button class="main" id="save">Opslaan</button><p id="msg" role="status"></p></section>
 
 <section><h2>Budgetten</h2><div class="row"><button id="pw" aria-pressed="false">Week</button><button id="pm" aria-pressed="true">Maand</button></div><div id="tiles"></div></section>
@@ -50,7 +50,8 @@ body.uit main>section:not(#auth),body:not(.uit) #auth{display:none}
 
 <section><h2>Totaalbudget</h2><div class="row"><input id="tw" inputmode="decimal" placeholder="Per week €" aria-label="Totaal per week"><input id="tm" inputmode="decimal" placeholder="Per maand €" aria-label="Totaal per maand"></div><button class="main" id="ts">Totaal opslaan</button><div id="split"></div><p id="bmsg" role="status"></p><h2 style="margin-top:20px">Verdelen over categorieën</h2><div class="row"><select id="bc" aria-label="Categorie"></select></div><div class="row"><input id="bw" inputmode="decimal" placeholder="Per week €"><input id="bm" inputmode="decimal" placeholder="Per maand €"></div><button class="main" id="bs">Budget opslaan</button>
 <h2 style="margin-top:20px">Kleur van categorie</h2><div class="row"><select id="kc" aria-label="Categorie"></select><input id="kk" type="color" aria-label="Kleur" style="flex:0 0 70px;height:46px;padding:4px"></div>
-<h2 style="margin-top:20px">Nieuwe categorie</h2><div class="row"><input id="cn" maxlength="30" placeholder="Naam"><button id="cs">Toevoegen</button></div></section>
+<h2 style="margin-top:20px">Nieuwe categorie</h2><div class="row"><input id="cn" maxlength="30" placeholder="Naam"><button id="cs">Toevoegen</button></div>
+<h2 style="margin-top:20px">Nieuwe subcategorie</h2><div class="row"><select id="sp" aria-label="Valt onder"></select><input id="sn" maxlength="30" placeholder="Naam"><button id="ss">Toevoegen</button></div></section>
 
 <section><h2>Vaste lasten en vaste inkomsten</h2><div class="row"><select id="fk" aria-label="Soort"><option value="out">Vaste last</option><option value="in">Vaste inkomst</option></select><select id="fc" aria-label="Bron" hidden></select></div><div class="row"><input id="fn" placeholder="Naam, bv. huur of loon"><input id="fa" inputmode="decimal" placeholder="Bedrag €"><input id="fd" type="number" min="1" max="31" placeholder="Dag van de maand"></div><button class="main" id="fs">Toevoegen</button><div id="fixed"></div></section>
 <section><h2>Account</h2><div class="row"><button id="logout">Uitloggen</button><button id="export">Back-up downloaden</button></div><small id="net"></small></section>
@@ -73,14 +74,15 @@ const of=t=>docs.filter(d=>d.t===t);
 const cats=()=>BASE.map((n,i)=>({id:'c'+i,n})).concat(of('c').sort((a,b)=>a.at-b.at));
 const color=(c,i)=>of('k').find(x=>x.cat===c.id)?.c||COL[i%COL.length];
 const ink=h=>{const n=parseInt(h.slice(1),16);return(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11<130?'#ffffff':'#1a0089'};
-let off=0;
+let off=0,sub='';
+const subs=()=>[{id:'s0',parent:'c5',n:'Vereniging'}].concat(of('s'));
 function entries(){
  const today=iso(new Date()),all=[];
  for(const e of of('e')){if(!e.year){all.push(e);continue}
-  const[y,m,d]=e.date.split('-').map(Number),base=Math.floor(e.a/12);
-  for(let i=0;i<12;i++){const date=iso(new Date(y,m-1+i,Math.min(d,new Date(y,m+i,0).getDate())));
+  const[y,m,d]=e.date.split('-').map(Number),n=e.sn||12,u=e.su||'m',base=Math.floor(e.a/n);
+  for(let i=0;i<n;i++){const date=iso(u==='m'?new Date(y,m-1+i,Math.min(d,new Date(y,m+i,0).getDate())):new Date(y,m-1,d+i*(u==='w'?7:1)));
    if(i&&date>today)break;
-   all.push({...e,date,a:base+(i<e.a-base*12?1:0),full:e.a,start:e.date,part:i+1})}}
+   all.push({...e,date,a:base+(i<e.a-base*n?1:0),full:e.a,start:e.date,part:i+1})}}
  for(const f of of('f')){let[y,m]=f.from.split('-').map(Number);
   for(;;){const day=Math.min(f.day,new Date(y,m,0).getDate()),date=iso(new Date(y,m-1,day));
    if(date>today||(f.to&&date>f.to))break;
@@ -96,7 +98,8 @@ async function write(fn){
  try{fn().catch(bad);return true}catch(e){bad();return false}
 }
 function twoTap(label,fn){const b=el('button',label);let armed=false;b.onclick=()=>{if(armed)return fn();armed=true;b.textContent='Zeker?';setTimeout(()=>{armed=false;b.textContent=label},3000)};return b}
-function chips(){$('chips').replaceChildren(...(kind==='out'?cats():SRC).map(c=>{const b=el('button',c.n);b.setAttribute('aria-pressed',c.id===cat);b.onclick=()=>{cat=c.id;chips()};return b}))}
+function chips(){$('chips').replaceChildren(...(kind==='out'?cats():SRC).map(c=>{const b=el('button',c.n);b.setAttribute('aria-pressed',c.id===cat);b.onclick=()=>{cat=c.id;sub='';chips()};return b}));
+ $('subchips').replaceChildren(...(kind==='out'?subs().filter(x=>x.parent===cat):[]).map(x=>{const b=el('button','↳ '+x.n);b.setAttribute('aria-pressed',x.id===sub);b.onclick=()=>{sub=sub===x.id?'':x.id;chips()};return b}))}
 function render(){
  const real=new Date(),cym=iso(real).slice(0,7),now=off?new Date(real.getFullYear(),real.getMonth()+off,1):real,today=iso(now),ym=today.slice(0,7);
  if(off)per='m';$('pw').hidden=!!off;$('pm').setAttribute('aria-pressed',per==='m');$('pw').setAttribute('aria-pressed',per==='w');$('next').disabled=!off;
@@ -107,6 +110,7 @@ function render(){
  const inM=e=>e.date.startsWith(ym),inW=e=>e.date>=mon&&e.date<=sun;
  const C=cats(),B=Object.fromEntries(of('b').map(b=>[b.cat,b]));
  const total=k=>C.reduce((s,c)=>s+(B[c.id]?.[k]||0),0);
+ const week=out.filter(e=>!e.auto&&inW(e)).concat(of('f').filter(f=>!f.to&&f.kind!=='in').map(f=>({cat:f.cat||'c0',a:Math.round(f.a*12/52)})));
  const spent=sum(out.filter(inM)),T=of('tot')[0],mb=T?.m||total('m'),wb=T?.w||total('w');
  const rows=C.filter(c=>B[c.id]?.w||B[c.id]?.m).map(c=>{const r=el('div',null,'li');r.append(el('span',c.n),el('b',`week ${eur(B[c.id].w||0)}, maand ${eur(B[c.id].m||0)}`));return r});
  for(const[k,n]of[['w','week'],['m','maand']])if(T?.[k]){const rest=T[k]-total(k);rows.push(el('p',rest<0?`Per ${n}: ${eur(-rest)} meer verdeeld dan je totaal.`:`Per ${n}: nog ${eur(rest)} te verdelen van ${eur(T[k])}.`))}
@@ -114,15 +118,15 @@ function render(){
  if(T&&!$('tw').value&&!$('tm').value)for(const k of['w','m'])$('t'+k).value=T[k]?T[k]/100:'';
  $('month').textContent=now.toLocaleDateString('nl-NL',off?{month:'long',year:'numeric'}:{month:'long'});
  if(ready){$('left').textContent=eur((mb||sum(inc.filter(inM)))-spent);
-  $('sub').textContent=(mb?'van je budget van '+eur(mb):'van je inkomsten (nog geen maandbudget)')+(wb&&!off?'. Deze week nog '+eur(wb-sum(out.filter(inW))):'')}
- const view=out.filter(per==='m'?inM:inW);
+  $('sub').textContent=(mb?'van je budget van '+eur(mb):'van je inkomsten (nog geen maandbudget)')+(wb&&!off?'. Deze week nog '+eur(wb-sum(week)):'')}
+ const view=per==='m'?out.filter(inM):week;
  let at=0;const stops=[],leg=[],tiles=[];
  C.forEach((c,i)=>{const s=sum(view.filter(e=>e.cat===c.id)),b=B[c.id]?.[per]||0;
   if(s){const end=at+s/sum(view)*100;stops.push(`${color(c,i)} ${at}% ${end}%`);at=end;
    const r=el('div',null,'li'),dot=el('b','●');dot.style.color=color(c,i);r.append(dot,el('span',c.n),el('b',eur(s)));leg.push(r)}
   if(s||b){const t=el('div',null,'tile'+(b&&s>b?' over':'')),h=el('div');t.style.background=color(c,i);if(!(b&&s>b))t.style.color=ink(color(c,i));
    h.append(el('span',c.n),el('b',b?(s>b?eur(s-b)+' te veel':eur(b-s)+' over'):eur(s)+' uit'));t.append(h);
-   if(b){const bar=el('div',null,'bar'),f=el('i');f.style.width=Math.min(100,s/b*100)+'%';bar.append(f);t.append(bar)}tiles.push(t)}});
+   if(b){const bar=el('div',null,'bar'),f=el('i');f.style.width=Math.min(100,s/b*100)+'%';bar.append(f);t.append(bar)}for(const x of subs().filter(x=>x.parent===c.id)){const v=sum(view.filter(e=>e.sub===x.id));if(v)t.append(el('small',`↳ ${x.n}: ${eur(v)}`))}tiles.push(t)}});
  $('tiles').replaceChildren(...(tiles.length?tiles:[el('p','Stel hieronder een budget in of voeg een uitgave toe.')]));
  $('pie').style.background=stops.length?`conic-gradient(${stops})`:'var(--bg)';
  $('ptot').textContent='Totaal: '+eur(sum(view));
@@ -143,13 +147,14 @@ function render(){
   for(const[v,c]of[[m.i,'#b7cf4f'],[m.o,'#ff5e33']]){const b=el('div');b.style.cssText=`height:9px;border-radius:9px;margin-top:3px;background:${c};width:${v/max*100}%`;g.append(b)}
   const t=el('b','+'+eur(m.i));t.append(el('small','−'+eur(m.o)));r.append(g,t);ir.push(r)}
  $('inc').replaceChildren(...ir);
- $('list').replaceChildren(...all.filter(inM).map(e=>{const r=el('div',null,'li'),s=el('span',e.kind==='in'?src(e.cat):name(e.cat));
-  s.append(el('small',[new Date(e.date+'T12:00').toLocaleDateString('nl-NL',{day:'numeric',month:'short'}),e.note,e.ppl?e.ppl+' huisgenoten':'',e.auto?'automatisch':'',e.year?`deel ${e.part} van 12, jaarbedrag ${eur(e.full)}`:''].filter(Boolean).join(', ')));
+ $('list').replaceChildren(...all.filter(inM).map(e=>{const r=el('div',null,'li'),s=el('span',e.kind==='in'?src(e.cat):name(e.cat)+(subs().filter(x=>x.id===e.sub).map(x=>' › '+x.n)[0]||''));
+  s.append(el('small',[new Date(e.date+'T12:00').toLocaleDateString('nl-NL',{day:'numeric',month:'short'}),e.note,e.ppl?e.ppl+' huisgenoten':'',e.auto?'automatisch':'',e.year?`deel ${e.part} van ${e.sn||12}, totaalbedrag ${eur(e.full)}`:''].filter(Boolean).join(', ')));
   r.append(s,el('b',(e.kind==='in'?'+':'')+eur(e.a)));
-  if(!e.auto){const w=el('button','Wijzig');w.onclick=()=>{edit=e.id;setKind(e.kind);cat=e.cat;chips();$('amt').value=((e.full||e.a)/100).toFixed(2).replace('.',',');$('date').value=e.start||e.date;$('year').checked=!!e.year;$('note').value=e.note;$('ppl').value=e.ppl||'';$('add').scrollIntoView()};
+  if(!e.auto){const w=el('button','Wijzig');w.onclick=()=>{edit=e.id;setKind(e.kind);cat=e.cat;sub=e.sub||'';chips();$('amt').value=((e.full||e.a)/100).toFixed(2).replace('.',',');$('date').value=e.start||e.date;$('year').checked=!!e.year;$('num').value=e.sn||12;$('unit').value=e.su||'m';$('note').value=e.note;$('ppl').value=e.ppl||'';$('add').scrollIntoView()};
    r.append(w,twoTap('Wis',()=>write(()=>col.doc(e.id).delete())))}
   return r}));
  $('fixed').replaceChildren(...of('f').filter(f=>!f.to).map(f=>{const r=el('div',null,'li');r.append(el('span',`${f.n}, dag ${f.day}`),el('b',(f.kind==='in'?'+':'')+eur(f.a)),twoTap('Stop',()=>write(()=>col.doc(f.id).set({...f,to:iso(new Date())}))));return r}));
+ const ps=$('sp').value;$('sp').replaceChildren(...C.map(c=>{const o=el('option',c.n);o.value=c.id;return o}));$('sp').value=ps||'c5';
  const ks=$('kc').value;$('kc').replaceChildren(...C.map(c=>{const o=el('option',c.n);o.value=c.id;return o}));if(ks)$('kc').value=ks;pick();
  const sel=$('bc').value;$('bc').replaceChildren(...C.map(c=>{const o=el('option',c.n);o.value=c.id;return o}));if(sel)$('bc').value=sel;
 }
@@ -160,7 +165,7 @@ $('bOut').onclick=()=>setKind('out');$('bIn').onclick=()=>setKind('in');$('pw').
 $('go').onclick=()=>{$('add').scrollIntoView();$('amt').focus()};
 $('save').onclick=async()=>{const a=cents($('amt').value),date=$('date').value;if(!a||!date)return say('Vul een bedrag en datum in.');
  const id=edit||newId();
- if(await write(()=>col.doc(id).set({t:'e',a,date,kind,cat,note:$('note').value.trim(),ppl:Number($('ppl').value)||0,year:$('year').checked}))){edit=null;$('amt').value=$('note').value=$('ppl').value='';$('year').checked=false;$('date').value=iso(new Date());say('Opgeslagen')}};
+ if(await write(()=>col.doc(id).set({t:'e',a,date,kind,cat,note:$('note').value.trim(),ppl:Number($('ppl').value)||0,year:$('year').checked,sn:Math.min(520,Math.max(1,Math.round(Number($('num').value))||12)),su:$('unit').value,sub:kind==='out'&&subs().some(x=>x.id===sub&&x.parent===cat)?sub:''}))){edit=null;$('amt').value=$('note').value=$('ppl').value='';$('year').checked=false;$('num').value=12;$('unit').value='m';sub='';chips();$('date').value=iso(new Date());say('Opgeslagen')}};
 $('bc').onchange=()=>{const b=of('b').find(b=>b.cat===$('bc').value);for(const k of['w','m'])$('b'+k).value=b?.[k]?b[k]/100:''};
 const others=(k,c)=>cats().filter(x=>x.id!==c).reduce((s,x)=>s+(of('b').find(b=>b.cat===x.id)?.[k]||0),0);
 $('ts').onclick=async()=>{const w=cents($('tw').value)||0,m=cents($('tm').value)||0;
@@ -177,8 +182,9 @@ $('fk').onchange=()=>$('fc').hidden=$('fk').value!=='in';
 function pick(){const C=cats(),i=C.findIndex(c=>c.id===$('kc').value);if(i>=0)$('kk').value=color(C[i],i)}
 $('kc').onchange=pick;
 $('kk').onchange=()=>{const c=$('kc').value;write(()=>col.doc('k_'+c).set({t:'k',cat:c,c:$('kk').value}))};
+$('ss').onclick=async()=>{const n=$('sn').value.trim();if(n&&await write(()=>col.doc(newId()).set({t:'s',parent:$('sp').value,n})))$('sn').value=''};
 $('prev').onclick=()=>{off--;render()};$('next').onclick=()=>{if(off<0)off++;render()};
-for(const[ids,btn]of[[['amt','date','note','ppl'],'save'],[['tw','tm'],'ts'],[['bw','bm'],'bs'],[['cn'],'cs'],[['fn','fa','fd'],'fs']])
+for(const[ids,btn]of[[['amt','date','note','ppl'],'save'],[['tw','tm'],'ts'],[['bw','bm'],'bs'],[['cn'],'cs'],[['sn'],'ss'],[['fn','fa','fd'],'fs']])
  for(const id of ids)$(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat){e.preventDefault();$(btn).click()}});
 $('date').value=iso(new Date());chips();render();
 const net=()=>$('net').textContent=navigator.onLine?'Online':'Offline: wijzigingen worden later gesynchroniseerd.';

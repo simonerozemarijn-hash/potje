@@ -28,7 +28,9 @@ button{cursor:pointer;background:var(--bg);color:var(--ink)}
 #pie{width:180px;height:180px;border-radius:50%;margin:0 auto 12px}
 .li{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:2px dotted #8886}.li span{flex:1;overflow-wrap:anywhere}
 small{display:block;opacity:.8}
-</style></head><body><main>
+body.uit main>section:not(#auth),body:not(.uit) #auth{display:none}
+</style></head><body class="uit"><main>
+<section id="auth" style="grid-column:1/-1"><h2>Potje: inloggen</h2><div class="row"><input id="em" type="email" autocomplete="username" placeholder="E-mailadres"><input id="pw1" type="password" autocomplete="current-password" placeholder="Wachtwoord"></div><button class="main" id="login">Inloggen</button><div class="row" style="margin-top:8px"><button id="signup">Account maken</button><button id="forgot">Wachtwoord vergeten</button></div><p id="am" role="status"></p></section>
 <section id="hero"><h1 id="month"></h1><div style="flex:1"><div>Nog over deze maand</div><div class="big" id="left">…</div><p id="sub">Gegevens laden…</p><button class="main" id="go">+ Uitgave toevoegen</button></div></section>
 
 <section id="add"><h2>Toevoegen</h2>
@@ -47,7 +49,7 @@ small{display:block;opacity:.8}
 <h2 style="margin-top:20px">Nieuwe categorie</h2><div class="row"><input id="cn" maxlength="30" placeholder="Naam"><button id="cs">Toevoegen</button></div></section>
 
 <section><h2>Vaste lasten</h2><div class="row"><input id="fn" placeholder="Naam, bv. huur"><input id="fa" inputmode="decimal" placeholder="Bedrag €"><input id="fd" type="number" min="1" max="31" placeholder="Dag van de maand"></div><button class="main" id="fs">Vaste last toevoegen</button><div id="fixed"></div></section>
-<section><h2>Account</h2><div class="row"><button id="login">Inloggen met Google</button><button id="export">Back-up downloaden</button></div><small id="net"></small></section>
+<section><h2>Account</h2><div class="row"><button id="logout">Uitloggen</button><button id="export">Back-up downloaden</button></div><small id="net"></small></section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -149,15 +151,22 @@ try{
  firebase.initializeApp(window.FB);
  const fs=firebase.firestore(),auth=firebase.auth();
  fs.enablePersistence({synchronizeTabs:true}).catch(()=>$('net').textContent='Offline opslag werkt niet in deze browser.');
+ const msg=t=>$('am').textContent=t;
+ const fout=e=>msg(({'auth/email-already-in-use':'Dit e-mailadres heeft al een account.','auth/weak-password':'Kies een wachtwoord van minstens 6 tekens.','auth/invalid-email':'Dit e-mailadres klopt niet.','auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.','auth/network-request-failed':'Geen internetverbinding.'})[e.code]||'Niet gelukt: '+e.code);
+ const go=f=>{msg('Even geduld…');f($('em').value.trim(),$('pw1').value).then(()=>{msg('');$('pw1').value=''},fout)};
+ $('login').onclick=()=>go((e,p)=>auth.signInWithEmailAndPassword(e,p));
+ $('signup').onclick=()=>go((e,p)=>auth.createUserWithEmailAndPassword(e,p));
+ $('forgot').onclick=()=>{const e=$('em').value.trim();if(!e)return msg('Vul eerst je e-mailadres in.');auth.sendPasswordResetEmail(e).then(()=>msg('Als dit account bestaat, krijg je een e-mail (kijk ook bij spam).'),fout)};
+ $('logout').onclick=()=>auth.signOut().then(()=>location.reload());
+ $('pw1').onkeydown=e=>{if(e.key==='Enter')$('login').click()};
  let stop=null;
  auth.onAuthStateChanged(u=>{
   if(stop)stop();stop=null;docs=[];ready=false;col=null;
-  $('login').textContent=u?'Uitloggen':'Inloggen met Google';
-  $('login').onclick=()=>u?auth.signOut().then(()=>location.reload()):auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('sub').textContent='Inloggen lukte niet: '+e.code);
-  if(!u){$('left').textContent='…';$('jar').textContent='…';$('sub').textContent='Log onderaan in met Google.';render();return}
+  document.body.classList.toggle('uit',!u);
+  if(!u){render();return}
   col=fs.collection('users/'+u.uid+'/items');
   stop=col.onSnapshot(q=>{docs=q.docs.map(d=>({...d.data(),id:d.id}));ready=true;chips();render()},()=>$('sub').textContent='Geen toegang. Controleer je Firebase-regels.');
  });
-}catch(e){$('sub').textContent='Firebase is nog niet ingesteld. Vul firebase-config.js in.'}
+}catch(e){$('am').textContent='Firebase is nog niet ingesteld. Controleer firebase-config.js.'}
 $('export').onclick=()=>{if(!ready)return;const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(docs,null,1)],{type:'application/json'}));a.download='potje-backup-'+iso(new Date())+'.json';a.click()};
 </script></body></html>

@@ -1,0 +1,163 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8">
+<title>Potje</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#6f86d9">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eeede8;--ink:#23307a;--card:#fbfaf3;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171a2e;--ink:#eceaff;--card:#252a47;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#171a2e;--ink:#eceaff;--card:#252a47;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:600 16px Nunito,system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
+h1,h2,.big{font-family:Chango,cursive;font-weight:400;margin:0}h2{font-size:1.05rem;margin-bottom:10px}
+section{background:var(--card);border-radius:20px;padding:16px}
+#hero{background:#6f86d9;color:#fbf3a6;display:flex;gap:12px;grid-column:1/-1}
+h1{writing-mode:vertical-rl;transform:rotate(180deg);font-size:2rem;text-align:center}
+.big{font-size:clamp(2rem,10vw,3.5rem)}
+button,input,select{font:inherit;border-radius:12px;border:2px solid transparent;padding:10px 12px;min-width:0}
+input,select{background:var(--bg);color:var(--ink);width:100%}
+button{cursor:pointer;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid #e2702f}
+.main{background:#d42a25;color:#ffd9ef;font-weight:800;width:100%}
+.row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.row>input,.row>select{flex:1 1 110px;width:auto}
+[aria-pressed=true]{border-color:var(--ink);background:#e8d97a;color:#23307a}
+.tile{border-radius:16px;padding:12px;margin-bottom:8px;color:#23307a}
+.tile div{display:flex;justify-content:space-between;gap:8px}
+.bar{height:10px;background:#fff8;border-radius:9px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:#23307a}
+.over{background:#d42a25!important;color:#fff}.over .bar i{background:#fff}
+#pie{width:180px;height:180px;border-radius:50%;margin:0 auto 12px}
+.li{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:2px dotted #8886}.li span{flex:1;overflow-wrap:anywhere}
+small{display:block;opacity:.8}
+</style></head><body><main>
+<section id="hero"><h1 id="month"></h1><div style="flex:1"><div>Nog over deze maand</div><div class="big" id="left">…</div><p id="sub">Gegevens laden…</p><button class="main" id="go">+ Uitgave toevoegen</button></div></section>
+
+<section id="add"><h2>Toevoegen</h2>
+<div class="row"><button id="bOut" aria-pressed="true">Uitgave</button><button id="bIn" aria-pressed="false">Inkomst</button></div>
+<div class="row"><input id="amt" inputmode="decimal" placeholder="Bedrag in €"><input id="date" type="date" aria-label="Datum"></div>
+<div class="row" id="chips"></div>
+<div class="row"><input id="note" placeholder="Notitie"><input id="ppl" type="number" min="0" placeholder="Aantal huisgenoten"></div>
+<button class="main" id="save">Opslaan</button><p id="msg" role="status"></p></section>
+
+<section><h2>Budgetten</h2><div class="row"><button id="pw" aria-pressed="false">Week</button><button id="pm" aria-pressed="true">Maand</button></div><div id="tiles"></div></section>
+<section><h2>Waar het heen ging</h2><div id="pie"></div><div id="legend"></div></section>
+<section style="background:#e8d97a;color:#23307a"><h2>Spaarpotje</h2><div class="big" id="jar">…</div><p>Inkomsten min uitgaven van elke afgelopen maand.</p></section>
+<section><h2>Uitgaven en inkomsten</h2><div id="list"></div></section>
+
+<section><h2>Totaalbudget</h2><div class="row"><input id="tw" inputmode="decimal" placeholder="Per week €" aria-label="Totaal per week"><input id="tm" inputmode="decimal" placeholder="Per maand €" aria-label="Totaal per maand"></div><button class="main" id="ts">Totaal opslaan</button><div id="split"></div><p id="bmsg" role="status"></p><h2 style="margin-top:20px">Verdelen over categorieën</h2><div class="row"><select id="bc" aria-label="Categorie"></select></div><div class="row"><input id="bw" inputmode="decimal" placeholder="Per week €"><input id="bm" inputmode="decimal" placeholder="Per maand €"></div><button class="main" id="bs">Budget opslaan</button>
+<h2 style="margin-top:20px">Nieuwe categorie</h2><div class="row"><input id="cn" maxlength="30" placeholder="Naam"><button id="cs">Toevoegen</button></div></section>
+
+<section><h2>Vaste lasten</h2><div class="row"><input id="fn" placeholder="Naam, bv. huur"><input id="fa" inputmode="decimal" placeholder="Bedrag €"><input id="fd" type="number" min="1" max="31" placeholder="Dag van de maand"></div><button class="main" id="fs">Vaste last toevoegen</button><div id="fixed"></div></section>
+<section><h2>Account</h2><div class="row"><button id="login">Inloggen met Google</button><button id="export">Back-up downloaden</button></div><small id="net"></small></section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const COL=['#d3a6e8','#e8d97a','#ee8fc0','#f0934f','#8fa3ea','#b9cf6a','#7fcfc4','#f2b3a0','#c3b5f5','#f5c542','#a9d3f5'];
+const BASE=['Vaste lasten','Boodschappen','Uitjes','Creatief','Kleren','Sport','Uit eten & drinken','Vervoer','Verzorging & gezondheid','Cadeaus','Overig'];
+let docs=[],col=null,ready=false,kind='out',cat='c1',per='m',edit=null;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const eur=c=>(c/100).toLocaleString('nl-NL',{style:'currency',currency:'EUR'});
+const cents=s=>{s=String(s).trim().replace(/[€\s]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=Math.round(Number(s)*100);return s&&n>=0?n:null};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const of=t=>docs.filter(d=>d.t===t);
+const cats=()=>BASE.map((n,i)=>({id:'c'+i,n})).concat(of('c').sort((a,b)=>a.at-b.at));
+const color=i=>COL[i%COL.length];
+function entries(){
+ const today=iso(new Date()),all=of('e').slice();
+ for(const f of of('f')){let[y,m]=f.from.split('-').map(Number);
+  for(;;){const day=Math.min(f.day,new Date(y,m,0).getDate()),date=iso(new Date(y,m-1,day));
+   if(date>today||(f.to&&date>f.to))break;
+   all.push({date,a:f.a,cat:'c0',kind:'out',note:f.n,auto:true});
+   if(++m>12){m=1;y++}}}
+ return all.sort((a,b)=>b.date.localeCompare(a.date));
+}
+const sum=l=>l.reduce((s,e)=>s+e.a,0);
+function say(t){$('msg').textContent=t}
+async function write(fn){
+ if(!ready){say('Nog niet verbonden, probeer het zo opnieuw.');return false}
+ const bad=()=>say('Opslaan lukte niet. Controleer je Firebase-regels.');
+ try{fn().catch(bad);return true}catch(e){bad();return false}
+}
+function twoTap(label,fn){const b=el('button',label);let armed=false;b.onclick=()=>{if(armed)return fn();armed=true;b.textContent='Zeker?';setTimeout(()=>{armed=false;b.textContent=label},3000)};return b}
+function chips(){$('chips').replaceChildren(...(kind==='out'?cats():[]).map(c=>{const b=el('button',c.n);b.setAttribute('aria-pressed',c.id===cat);b.onclick=()=>{cat=c.id;chips()};return b}))}
+function render(){
+ const now=new Date(),today=iso(now),ym=today.slice(0,7);
+ const mon=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7));
+ const sunD=new Date(mon+'T12:00');sunD.setDate(sunD.getDate()+6);const sun=iso(sunD);
+ const all=entries(),out=all.filter(e=>e.kind==='out'),inc=all.filter(e=>e.kind==='in');
+ const inM=e=>e.date.startsWith(ym),inW=e=>e.date>=mon&&e.date<=sun;
+ const C=cats(),B=Object.fromEntries(of('b').map(b=>[b.cat,b]));
+ const total=k=>C.reduce((s,c)=>s+(B[c.id]?.[k]||0),0);
+ const spent=sum(out.filter(inM)),T=of('tot')[0],mb=T?.m||total('m'),wb=T?.w||total('w');
+ const rows=C.filter(c=>B[c.id]?.w||B[c.id]?.m).map(c=>{const r=el('div',null,'li');r.append(el('span',c.n),el('b',`week ${eur(B[c.id].w||0)}, maand ${eur(B[c.id].m||0)}`));return r});
+ for(const[k,n]of[['w','week'],['m','maand']])if(T?.[k]){const rest=T[k]-total(k);rows.push(el('p',rest<0?`Per ${n}: ${eur(-rest)} meer verdeeld dan je totaal.`:`Per ${n}: nog ${eur(rest)} te verdelen van ${eur(T[k])}.`))}
+ $('split').replaceChildren(...rows);
+ if(T&&!$('tw').value&&!$('tm').value)for(const k of['w','m'])$('t'+k).value=T[k]?T[k]/100:'';
+ $('month').textContent=now.toLocaleDateString('nl-NL',{month:'long'});
+ if(ready){$('left').textContent=eur((mb||sum(inc.filter(inM)))-spent);
+  $('sub').textContent=(mb?'van je budget van '+eur(mb):'van je inkomsten (nog geen maandbudget)')+(wb?'. Deze week nog '+eur(wb-sum(out.filter(inW))):'')}
+ const view=out.filter(per==='m'?inM:inW);
+ let at=0;const stops=[],leg=[],tiles=[];
+ C.forEach((c,i)=>{const s=sum(view.filter(e=>e.cat===c.id)),b=B[c.id]?.[per]||0;
+  if(s){const end=at+s/sum(view)*100;stops.push(`${color(i)} ${at}% ${end}%`);at=end;
+   const r=el('div',null,'li'),dot=el('b','●');dot.style.color=color(i);r.append(dot,el('span',c.n),el('b',eur(s)));leg.push(r)}
+  if(s||b){const t=el('div',null,'tile'+(b&&s>b?' over':'')),h=el('div');t.style.background=color(i);
+   h.append(el('span',c.n),el('b',b?(s>b?eur(s-b)+' te veel':eur(b-s)+' over'):eur(s)+' uit'));t.append(h);
+   if(b){const bar=el('div',null,'bar'),f=el('i');f.style.width=Math.min(100,s/b*100)+'%';bar.append(f);t.append(bar)}tiles.push(t)}});
+ $('tiles').replaceChildren(...(tiles.length?tiles:[el('p','Stel hieronder een budget in of voeg een uitgave toe.')]));
+ $('pie').style.background=stops.length?`conic-gradient(${stops})`:'var(--bg)';
+ $('legend').replaceChildren(...(leg.length?leg:[el('p','Nog geen uitgaven in deze periode.')]));
+ const months={};all.forEach(e=>{const k=e.date.slice(0,7);if(k<ym)months[k]=(months[k]||0)+(e.kind==='in'?e.a:-e.a)});
+ if(ready)$('jar').textContent=eur(Object.values(months).reduce((s,v)=>s+Math.max(0,v),0));
+ const name=id=>C.find(c=>c.id===id)?.n||'Overig';
+ $('list').replaceChildren(...all.slice(0,50).map(e=>{const r=el('div',null,'li'),s=el('span',e.kind==='in'?'Inkomst':name(e.cat));
+  s.append(el('small',[new Date(e.date+'T12:00').toLocaleDateString('nl-NL',{day:'numeric',month:'short'}),e.note,e.ppl?e.ppl+' huisgenoten':'',e.auto?'automatisch':''].filter(Boolean).join(', ')));
+  r.append(s,el('b',(e.kind==='in'?'+':'')+eur(e.a)));
+  if(!e.auto){const w=el('button','Wijzig');w.onclick=()=>{edit=e.id;setKind(e.kind);cat=e.cat;chips();$('amt').value=(e.a/100).toFixed(2).replace('.',',');$('date').value=e.date;$('note').value=e.note;$('ppl').value=e.ppl||'';$('add').scrollIntoView()};
+   r.append(w,twoTap('Wis',()=>write(()=>col.doc(e.id).delete())))}
+  return r}));
+ $('fixed').replaceChildren(...of('f').filter(f=>!f.to).map(f=>{const r=el('div',null,'li');r.append(el('span',`${f.n}, dag ${f.day}`),el('b',eur(f.a)),twoTap('Stop',()=>write(()=>col.doc(f.id).set({t:'f',n:f.n,a:f.a,day:f.day,from:f.from,to:iso(new Date())}))));return r}));
+ const sel=$('bc').value;$('bc').replaceChildren(...C.map(c=>{const o=el('option',c.n);o.value=c.id;return o}));if(sel)$('bc').value=sel;
+}
+function setKind(k){kind=k;$('bOut').setAttribute('aria-pressed',k==='out');$('bIn').setAttribute('aria-pressed',k==='in');chips()}
+function setPer(p){per=p;$('pw').setAttribute('aria-pressed',p==='w');$('pm').setAttribute('aria-pressed',p==='m');render()}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+$('bOut').onclick=()=>setKind('out');$('bIn').onclick=()=>setKind('in');$('pw').onclick=()=>setPer('w');$('pm').onclick=()=>setPer('m');
+$('go').onclick=()=>{$('add').scrollIntoView();$('amt').focus()};
+$('save').onclick=async()=>{const a=cents($('amt').value),date=$('date').value;if(!a||!date)return say('Vul een bedrag en datum in.');
+ const id=edit||newId();
+ if(await write(()=>col.doc(id).set({t:'e',a,date,kind,cat,note:$('note').value.trim(),ppl:Number($('ppl').value)||0}))){edit=null;$('amt').value=$('note').value=$('ppl').value='';$('date').value=iso(new Date());say('Opgeslagen')}};
+$('bc').onchange=()=>{const b=of('b').find(b=>b.cat===$('bc').value);for(const k of['w','m'])$('b'+k).value=b?.[k]?b[k]/100:''};
+const others=(k,c)=>cats().filter(x=>x.id!==c).reduce((s,x)=>s+(of('b').find(b=>b.cat===x.id)?.[k]||0),0);
+$('ts').onclick=async()=>{const w=cents($('tw').value)||0,m=cents($('tm').value)||0;
+ if((w&&others('w')>w)||(m&&others('m')>m))return $('bmsg').textContent='Je categorieën tellen al hoger op. Verlaag die eerst of kies een hoger totaal.';
+ if(await write(()=>col.doc('tot').set({t:'tot',w,m})))$('bmsg').textContent='Totaal opgeslagen'};
+$('bs').onclick=()=>{const c=$('bc').value,T=of('tot')[0];
+ for(const[k,n]of[['w','week'],['m','maand']]){const v=cents($('b'+k).value)||0;if(T?.[k]&&v&&others(k,c)+v>T[k])return $('bmsg').textContent=`Dit past niet: per ${n} is er nog ${eur(Math.max(0,T[k]-others(k,c)))} te verdelen.`}
+ $('bmsg').textContent='';write(()=>col.doc('b_'+c).set({t:'b',cat:c,w:cents($('bw').value)||0,m:cents($('bm').value)||0})).then(ok=>ok&&($('bs').textContent='Budget opgeslagen',setTimeout(()=>$('bs').textContent='Budget opslaan',2000)))};
+$('cs').onclick=async()=>{const n=$('cn').value.trim();if(n&&await write(()=>col.doc(newId()).set({t:'c',n,at:Date.now()})))$('cn').value=''};
+$('fs').onclick=async()=>{const n=$('fn').value.trim(),a=cents($('fa').value),day=Number($('fd').value);if(!n||!a||!(day>=1&&day<=31))return;
+ if(await write(()=>col.doc(newId()).set({t:'f',n,a,day,from:iso(new Date()).slice(0,7)})))$('fn').value=$('fa').value=$('fd').value=''};
+$('date').value=iso(new Date());chips();render();
+const net=()=>$('net').textContent=navigator.onLine?'Online':'Offline: wijzigingen worden later gesynchroniseerd.';
+addEventListener('online',net);addEventListener('offline',net);net();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+try{
+ firebase.initializeApp(window.FB);
+ const fs=firebase.firestore(),auth=firebase.auth();
+ fs.enablePersistence({synchronizeTabs:true}).catch(()=>$('net').textContent='Offline opslag werkt niet in deze browser.');
+ let stop=null;
+ auth.onAuthStateChanged(u=>{
+  if(stop)stop();stop=null;docs=[];ready=false;col=null;
+  $('login').textContent=u?'Uitloggen':'Inloggen met Google';
+  $('login').onclick=()=>u?auth.signOut().then(()=>location.reload()):auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('sub').textContent='Inloggen lukte niet: '+e.code);
+  if(!u){$('left').textContent='…';$('jar').textContent='…';$('sub').textContent='Log onderaan in met Google.';render();return}
+  col=fs.collection('users/'+u.uid+'/items');
+  stop=col.onSnapshot(q=>{docs=q.docs.map(d=>({...d.data(),id:d.id}));ready=true;chips();render()},()=>$('sub').textContent='Geen toegang. Controleer je Firebase-regels.');
+ });
+}catch(e){$('sub').textContent='Firebase is nog niet ingesteld. Vul firebase-config.js in.'}
+$('export').onclick=()=>{if(!ready)return;const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(docs,null,1)],{type:'application/json'}));a.download='potje-backup-'+iso(new Date())+'.json';a.click()};
+</script></body></html>
